@@ -75,6 +75,7 @@ Thash createHash (int maxpos, Trarray *Rec)
     maxpos = (maxpos-1)<<1 | 1;  // avoids overflow if maxpos = 1<<31
     H.maxpos = maxpos;
     H.used = 0;
+    H.filled = 0;
     H.table = (int*)malloc((1+maxpos)*sizeof(int));
     for (i=0;i<=maxpos;i++) H.table[i] = -1;
     H.Rec = Rec;
@@ -98,8 +99,11 @@ void insertHash (Thash *H, int id) // inserts H->Rec[id].pair in hash
 
   { int k;
     Trecord *rec = H->Rec->records;
-    if (H->used > H->maxpos * factor) // resize
-	{ Thash newH = createHash((H->maxpos<<1)|1,H->Rec);
+    // rebuild when the cells that are not empty exceed the load factor; the deletion marks count, since
+    // a search stops only at an empty cell and would never end in a table with none. The table grows
+    // if the live pairs alone fill half of that, else it is rebuilt at its size (drops the marks)
+    if (H->filled + 1 > H->maxpos * factor)
+	{ Thash newH = createHash(H->used + 1 > H->maxpos * factor / 2 ? (H->maxpos<<1)|1 : H->maxpos,H->Rec);
 	  int i;
 	  int *tab = H->table;
 	  for (i=0;i<=H->maxpos;i++)
@@ -109,11 +113,13 @@ void insertHash (Thash *H, int id) // inserts H->Rec[id].pair in hash
 		   rec[tab[i]].kpos = k;
 		 }
 	  newH.used = H->used;
+	  newH.filled = H->used;
 	  free (H->table);
 	  *H = newH;
 	}
     H->used++;
     k = finsertHash (*H,rec[id].pair);
+    if (H->table[k] == -1) H->filled++;
     H->table[k] = id;
     rec[id].kpos = k;
   }

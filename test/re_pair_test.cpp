@@ -4,6 +4,9 @@
 
 #include <gtest/gtest.h>
 
+#include <functional>
+#include <vector>
+
 #include <gflags/gflags.h>
 
 #include "grammar/re_pair.h"
@@ -211,6 +214,38 @@ TYPED_TEST(RepairEncoderTypeTF, encode) {
   EXPECT_EQ(non_terminals, std::vector<NonTerminal>({{1, 2, 2}, {3, 4, 2}, {6, 7, 2}, {10, 5, 3},
                                                      {11, 8, 3}, {9, 12, 5}, {14, 13, 8}}));
   EXPECT_EQ(compact_seq, std::vector<int>({15, 15}));
+}
+
+
+// Many short blocks, each followed by its own separator: the pairs that touch a separator occur once,
+// so the pair hash inserts and deletes far more pairs than it ever holds at once. Its deletion marks
+// once filled every empty cell, and a search for an absent pair never ended (20000 blocks hung).
+TEST(RePairEncoder, encodeManyDeletedPairs) {
+  const int n_blocks = 20000, block = 62;
+  std::vector<int> data;
+  for (int i = 0; i < n_blocks; ++i) {
+    for (int j = 1; j <= block - i % 2; ++j) data.push_back(j);
+    data.push_back(block + 1 + i);
+  }
+
+  int sigma;
+  std::vector<NonTerminal> non_terminals;
+  NonTerminalWrapper report_non_terminals(sigma, non_terminals);
+  std::vector<int> compact_seq;
+  CompactSequenceWrapper report_cseq(compact_seq);
+
+  grammar::RePairEncoder<false> encoder;
+  encoder.Encode(data.begin(), data.end(), report_non_terminals, report_cseq);
+  EXPECT_EQ(sigma, block + n_blocks);
+
+  std::vector<int> expanded;
+  std::function<void(int)> expand = [&](int s) {
+    if (s <= sigma) { expanded.push_back(s); return; }
+    expand(non_terminals[s - sigma - 1].left);
+    expand(non_terminals[s - sigma - 1].right);
+  };
+  for (auto s : compact_seq) expand(s);
+  EXPECT_EQ(expanded, data);
 }
 
 

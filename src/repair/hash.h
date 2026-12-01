@@ -40,6 +40,7 @@ typedef struct
   { int *table;
     int maxpos; // of the form (1<<smth)-1
     int used;
+    int filled; // cells that are not empty (-1): used ones and deletion marks
     Trarray *Rec; // records
   } Thash;
 
