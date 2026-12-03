@@ -38,7 +38,9 @@ Chile. Blanco Encalada 2120, Santiago, Chile. gnavarro@dcc.uchile.cl
 namespace grammar {
 
 
-float factor = 0.75; // load factor
+// load factor of the pair hash, as in Navarro's irepair (bal/irepair.c). Lookups do not change the
+// grammar, so this trades memory (the table is up to 2x larger) for shorter probe sequences.
+float factor = 0.50;
 
 typedef unsigned long long relong;
 #define LPRIME ((relong)767865341467865341)
